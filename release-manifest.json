@@ -1,0 +1,52 @@
+{
+  "project": "SAFI SOW 037 - Templated AI Telephony using Telnyx",
+  "version": "1.0.0",
+  "frozen_at": "2026-12-01T01:25:00Z",
+  "aws_environment": {
+    "region": "us-east-1",
+    "instance_type": "t3.micro",
+    "public_ip": "34.224.33.185",
+    "runtime": "Node.js v20.20.2 LTS",
+    "docker_version": "29.1.3",
+    "docker_compose_version": "1.29.2"
+  },
+  "telnyx_resources": {
+    "phone_number": "+13203724031",
+    "phone_number_id": "3084248999230703280",
+    "texml_application_id": "3104801469388293832",
+    "texml_inbound_url": "http://34.224.33.185:3000/texml/inbound",
+    "assistant_instance_1_active": {
+      "id": "assistant-6cbc639c-8bf6-4815-ae77-e9ca048e2271",
+      "name": "Apex-AI-Receptionist",
+      "status": "ACTIVE",
+      "model": "openai/gpt-4o"
+    },
+    "assistant_instance_2_inactive": {
+      "id": "assistant-58e9db96-c795-4b41-9b1c-7da5c797872c",
+      "name": "Apex-AI-Receptionist-Instance-2",
+      "status": "INACTIVE_UNASSIGNED",
+      "model": "openai/gpt-4o"
+    }
+  },
+  "services": {
+    "calnode": {
+      "port": 4000,
+      "health": "http://localhost:4000/health",
+      "availability": "http://localhost:4000/api/v1/availability",
+      "bookings": "http://localhost:4000/api/v1/bookings"
+    },
+    "n8n": {
+      "port": 5678,
+      "dashboard": "http://34.224.33.185:5678/",
+      "production_booking_webhook": "http://34.224.33.185:5678/webhook/732b2305-c75e-4835-899b-73a091e4af16"
+    },
+    "telephony_service": {
+      "port": 3000,
+      "health": "http://34.224.33.185:3000/health",
+      "tools_slots": "http://34.224.33.185:3000/tools/slots",
+      "tools_business_info": "http://34.224.33.185:3000/tools/business-info",
+      "texml_inbound": "http://34.224.33.185:3000/texml/inbound",
+      "texml_transfer": "http://34.224.33.185:3000/texml/transfer"
+    }
+  }
+}

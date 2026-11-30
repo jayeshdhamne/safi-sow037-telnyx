@@ -1,0 +1,22 @@
+# Secrets & Environment
+.env
+*.env
+telephony/.env
+*.pem
+*.key
+
+# Runtime State & Archives
+telephony/state.json
+telephony/revisions.json
+telephony/evidence_s3/
+acceptance/evidence_summary.json
+*.db
+*.sqlite
+
+# Dependencies & Logs
+node_modules/
+**/node_modules/
+npm-debug.log*
+.DS_Store
+venv/
+__pycache__/

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Directed Binding Config Validation Schema",
+  "description": "Ajv-compatible schema for validating Telnyx AI Receptionist directed bindings and runtime config",
+  "type": "object",
+  "required": ["instance_id", "template_id", "phone_number", "assistant_id", "texml_app_id", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "instance_id": {
+      "type": "string",
+      "description": "Unique identifier for this customer instance",
+      "pattern": "^[a-z0-9\\-]+$"
+    },
+    "template_id": {
+      "type": "string",
+      "description": "Reference to the root template this instance is derived from",
+      "const": "urn:safi:template:telephone-agent:root:v1"
+    },
+    "phone_number": {
+      "type": "string",
+      "description": "E.164 format phone number assigned to this instance",
+      "pattern": "^\\+[1-9]\\d{1,14}$"
+    },
+    "assistant_id": {
+      "type": "string",
+      "description": "Telnyx AI Assistant ID for this instance",
+      "pattern": "^assistant-[a-f0-9\\-]+$"
+    },
+    "texml_app_id": {
+      "type": "string",
+      "description": "Telnyx TeXML Application ID routing calls to this instance"
+    },
+    "status": {
+      "type": "string",
+      "description": "Current operational status of this receptionist instance",
+      "enum": ["ACTIVE", "SUSPENDED", "INACTIVE"]
+    },
+    "owner_id": {
+      "type": "string",
+      "description": "Owner/Customer identifier"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

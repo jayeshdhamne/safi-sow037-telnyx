@@ -1,0 +1,131 @@
+openapi: "3.1.0"
+info:
+  title: SOW037 Telephony Service API
+  version: "1.0.0"
+  description: API contract for the SAFI Templated AI Telephony backend service
+
+servers:
+  - url: http://34.224.33.185:3000
+    description: AWS Production Server
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              example:
+                status: OK
+                service: "SOW037 Telephony Service"
+
+  /tools/slots:
+    get:
+      summary: Get available appointment slots from Calnode
+      responses:
+        "200":
+          description: Available slots returned
+          content:
+            application/json:
+              example:
+                event_type: consultation
+                timezone: "America/New_York"
+                date: "2026-12-01"
+                available_slots:
+                  - start: "2026-12-01T10:00:00Z"
+                    end: "2026-12-01T10:30:00Z"
+                    display: "10:00 AM"
+
+  /tools/book:
+    post:
+      summary: Book an appointment via n8n -> Calnode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingRequest"
+      responses:
+        "200":
+          description: Booking confirmed
+          content:
+            application/json:
+              example:
+                id: "cal_03cczus"
+                status: CONFIRMED
+
+  /tools/business-info:
+    get:
+      summary: Get business info and FAQs for the AI
+      responses:
+        "200":
+          description: Business information returned
+
+  /texml/inbound:
+    post:
+      summary: TeXML endpoint for inbound calls
+      responses:
+        "200":
+          description: TeXML XML response connecting caller to AI Assistant
+          content:
+            text/xml: {}
+
+  /texml/transfer:
+    post:
+      summary: TeXML endpoint for human transfer
+      responses:
+        "200":
+          description: TeXML XML response transferring call to human
+
+  /api/calls/outbound:
+    post:
+      summary: Trigger an authorized outbound call
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, reason]
+              properties:
+                to:
+                  type: string
+                  description: Destination phone number E.164
+                reason:
+                  type: string
+                  description: Reason for the outbound call
+      responses:
+        "200":
+          description: Outbound call initiated
+
+  /api/admin/suspend:
+    post:
+      summary: Suspend the AI Receptionist (stop routing calls)
+      responses:
+        "200":
+          description: Receptionist suspended
+
+  /api/admin/resume:
+    post:
+      summary: Resume the AI Receptionist (re-enable call routing)
+      responses:
+        "200":
+          description: Receptionist resumed
+
+components:
+  schemas:
+    BookingRequest:
+      type: object
+      required: [name, slot_start]
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        slot_start:
+          type: string
+          format: date-time
+        notes:
+          type: string

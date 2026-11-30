@@ -1,0 +1,45 @@
+{
+  "version": "1.0.0",
+  "revision": 1,
+  "last_updated": "2026-12-01T02:48:00Z",
+  "llm": {
+    "provider": "telnyx",
+    "chat_model": "zai-org/GLM-5.3-Flash",
+    "available_models": [
+      "zai-org/GLM-5.3-Flash",
+      "google/gemma-4-31B-it",
+      "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "meta-llama/Llama-3.3-70B-Instruct",
+      "moonshotai/Kimi-K2.6"
+    ]
+  },
+  "business": {
+    "name": "Apex Consulting Cloud Office",
+    "hours": "Monday to Friday, 9:00 AM to 5:00 PM EST",
+    "timezone": "America/New_York",
+    "services": "Cloud infrastructure, AI automation, and technical consulting",
+    "greeting": "Hello, thank you for calling Apex Consulting. I am an AI receptionist. How can I help you today?",
+    "faqs": [
+      { "q": "Where are you located?", "a": "We operate remotely with offices in New York." },
+      { "q": "What services do you offer?", "a": "We provide cloud architecture and AI workflow integration." },
+      { "q": "What are your opening hours?", "a": "We are open Monday to Friday, 9 AM to 5 PM Eastern Time." },
+      { "q": "How can I book a consultation?", "a": "I can book a consultation for you right now. What date works best for you?" },
+      { "q": "What is your pricing?", "a": "Our pricing varies by project scope. I can connect you with a consultant for a free 30-minute discovery call." }
+    ]
+  },
+  "policy": {
+    "ai_disclosure": true,
+    "interruption_handling": true,
+    "recording": false,
+    "max_call_duration_secs": 300,
+    "max_outbound_attempts": 10,
+    "human_transfer_number": "+18005550199",
+    "approved_outbound_allowlist": ["+15551234567"]
+  },
+  "telnyx": {
+    "assistant_id": "assistant-6cbc639c-8bf6-4815-ae77-e9ca048e2271",
+    "backup_assistant_id": "assistant-58e9db96-c795-4b41-9b1c-7da5c797872c",
+    "texml_app_id": "3104801469388293832",
+    "phone_number": "+13203724031"
+  }
+}

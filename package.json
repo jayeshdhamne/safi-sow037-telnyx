@@ -1,0 +1,15 @@
+{
+  "name": "safi-sow037-telnyx-telephony",
+  "version": "1.0.0",
+  "description": "SAFI SOW 037: Templated AI Telephony using Telnyx, n8n, Calnode, Windmill, and NATS JetStream",
+  "scripts": {
+    "test": "node tests/contract.test.js",
+    "test:live": "node tests/acceptance.test.js",
+    "deploy:office": "node windmill/qualify_office.js",
+    "evidence": "node acceptance/generate_evidence.js"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  }
+}

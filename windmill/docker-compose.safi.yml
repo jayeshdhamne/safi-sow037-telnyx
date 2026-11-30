@@ -1,0 +1,51 @@
+# ==============================================================================
+# SAFI SOW 037 — Customer Cloud Office Stack (Aligned with SOW 2 Pinned Digests)
+# Carries forward pinned digests from TACT-ORCH-001 (NATS, Postgres, Windmill, Calnode, n8n)
+# Note: On a 1GB AWS t3.micro, run lightweight NATS + n8n + Node Calnode/Telephony;
+#       on 2GB+ (t3.small/medium), enable full Windmill + Postgres profile.
+# ==============================================================================
+
+services:
+  nats:
+    image: nats:2.15.3-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
+    container_name: safi-nats
+    command: "-js -sd /data -m 8222"
+    ports:
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+    volumes:
+      - nats_data:/data
+    restart: unless-stopped
+
+  postgres:
+    profiles: ["full-windmill"]
+    image: postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    container_name: safi-postgres
+    environment:
+      POSTGRES_DB: windmill
+      POSTGRES_USER: windmill
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-safi_local_pass}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  windmill-server:
+    profiles: ["full-windmill"]
+    image: ghcr.io/windmill-labs/windmill:1.875.0@sha256:39d81c287947d4b787574df071a5723f8b3a809422bf2c24e900635cc35a63ad
+    container_name: safi-windmill-server
+    environment:
+      DATABASE_URL: postgresql://windmill:${POSTGRES_PASSWORD:-safi_local_pass}@postgres:5432/windmill?sslmode=disable
+      MODE: server
+      BASE_URL: http://localhost:8000
+      DISABLE_EMAIL: "true"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  nats_data:
+  pg_data:

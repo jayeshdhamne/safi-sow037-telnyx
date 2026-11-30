@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Calnode Booking Request Schema",
+  "description": "Ajv schema for validating booking requests sent to Calnode via n8n",
+  "type": "object",
+  "required": ["name", "slot_start"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Full name of the caller",
+      "minLength": 2
+    },
+    "phone": {
+      "type": "string",
+      "description": "Caller phone number in E.164 format",
+      "pattern": "^\\+[1-9]\\d{1,14}$"
+    },
+    "slot_start": {
+      "type": "string",
+      "description": "Selected appointment slot in ISO 8601 format",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional notes for the appointment"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Unique key to prevent duplicate bookings"
+    }
+  }
+}

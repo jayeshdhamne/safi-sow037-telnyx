@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "id": "urn:safi:template:telephone-agent:root:v1",
+  "title": "Root Telephone Agent Template",
+  "description": "Reusable blueprint for Telnyx-based AI Receptionist instances",
+  "type": "object",
+  "properties": {
+    "identity": {
+      "type": "object",
+      "properties": {
+        "template_guid": { "type": "string" },
+        "instance_guid": { "type": "string" },
+        "owner_guid": { "type": "string" },
+        "office_guid": { "type": "string" }
+      },
+      "required": ["template_guid", "instance_guid", "owner_guid", "office_guid"]
+    },
+    "provider": {
+      "type": "object",
+      "properties": {
+        "account_id": { "type": "string" },
+        "assistant_id": { "type": "string" },
+        "texml_app_id": { "type": "string" },
+        "phone_number": { "type": "string" },
+        "outbound_profile_id": { "type": "string" }
+      },
+      "required": ["assistant_id", "texml_app_id", "phone_number"]
+    },
+    "business": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "hours": { "type": "string" },
+        "timezone": { "type": "string" },
+        "services": { "type": "string" },
+        "greeting": { "type": "string" },
+        "faqs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "q": { "type": "string" },
+              "a": { "type": "string" }
+            },
+            "required": ["q", "a"]
+          }
+        }
+      },
+      "required": ["name", "timezone", "greeting"]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["webhook", "native"] },
+          "endpoint": { "type": "string" }
+        },
+        "required": ["name", "type"]
+      }
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "ai_disclosure": { "type": "boolean" },
+        "interruption_handling": { "type": "boolean" },
+        "max_call_duration_secs": { "type": "integer" },
+        "recording": { "type": "boolean" }
+      },
+      "required": ["ai_disclosure", "interruption_handling", "recording"]
+    }
+  },
+  "required": ["identity", "provider", "business", "tools", "policy"]
+}
