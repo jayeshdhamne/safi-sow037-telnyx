@@ -1,0 +1,12 @@
+{
+  "name": "safi-telephony-service",
+  "version": "1.0.0",
+  "description": "SAFI SOW 037 Telephony & Owner Conversational Console",
+  "main": "index.js",
+  "dependencies": {
+    "axios": "^1.7.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  }
+}
