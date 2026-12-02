@@ -1,6 +1,11 @@
 # /etc/caddy/Caddyfile — the ONLY public entry point (ports 80/443).
 # Caddy gets a Let's Encrypt certificate for this name automatically.
-# Everything else (n8n, Windmill, Calnode, Mailpit, LiteLLM, NATS) stays on 127.0.0.1.
+# Everything else (n8n, Windmill, Calnode, Mailpit, LiteLLM, NATS, Postgres) stays on 127.0.0.1.
+#
+# Provider paths carry their own proof (Telnyx signature / tool secret / MCP bearer),
+# so they bypass the optional outer password. The Owner app + API require the
+# Owner's own sign-in; the outer basic_auth block is an extra lock you may keep
+# until handover (generate the hash with: caddy hash-password).
 
 16.178.36.74.sslip.io {
     encode gzip
@@ -13,6 +18,15 @@
         -Server
     }
 
-    # Telephony service: TeXML webhooks, voice tools, Owner API + UI
-    reverse_proxy 127.0.0.1:3000
+    @provider path /texml/* /tools/* /webhooks/telnyx /mcp /health
+    handle @provider {
+        reverse_proxy 127.0.0.1:3000
+    }
+
+    handle {
+        basic_auth {
+            owner PASTE_HASH
+        }
+        reverse_proxy 127.0.0.1:3000
+    }
 }

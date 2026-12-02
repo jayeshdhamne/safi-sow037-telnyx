@@ -1,15 +1,22 @@
 {
-  "name": "safi-sow037-telnyx-telephony",
-  "version": "1.0.0",
-  "description": "SAFI SOW 037: Templated AI Telephony using Telnyx, n8n, Calnode, Windmill, and NATS JetStream",
+  "name": "safi-sow037-telnyx",
+  "version": "2.0.0",
+  "private": true,
+  "description": "SAFI SOW 037: Templated AI Telephony using Telnyx, n8n, Calnode, Windmill, LiteLLM, Supabase, NATS JetStream and S3",
   "scripts": {
     "test": "node tests/contract.test.js",
-    "test:live": "node tests/acceptance.test.js",
+    "test:integration": "node tests/integration.test.js",
+    "test:live": "node tests/live-smoke.test.js",
+    "db:migrate": "node scripts/db-migrate.js",
+    "owner:create": "node scripts/create-owner.js",
+    "bootstrap": "node scripts/bootstrap.js",
+    "n8n:setup": "node scripts/n8n-setup.js",
+    "telnyx:configure": "node scripts/telnyx-configure.js",
     "deploy:office": "node windmill/qualify_office.js",
     "evidence": "node acceptance/generate_evidence.js"
   },
   "dependencies": {
-    "ajv": "^8.17.1",
-    "ajv-formats": "^3.0.1"
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
   }
 }

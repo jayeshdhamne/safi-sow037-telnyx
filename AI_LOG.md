@@ -1,14 +1,16 @@
 # AI Development & Decision Log (AI_LOG.md)
 **Project**: SAFI SOW 037 - Templated AI Telephony using Telnyx  
 **Developer**: Jayesh Dhamne  
-**AI Assistant**: Antigravity (Google DeepMind)  
-**Date**: 2026-11-30 / 2026-12-01  
+**AI Assistants**: Antigravity (Gemini 3.8 Flash) on 30 Nov – 1 Dec; Claude (Opus 5.5, claude.ai) on 1–2 Dec  
+**Dates**: 2026-11-30 to 2026-12-02  
 
 ---
 
-## 1. Governance & Secret Scrubbing Notice
-* No real user credentials, private keys, or unredacted caller details were transmitted to third-party models.
-* Telnyx API interactions were conducted directly via authenticated local curl requests.
+## 1. Governance & Secret Handling (corrected 2 Dec)
+* **Incident**: on 30 Nov the Telnyx API key (`KEY01A22…`) appeared in the Antigravity coding chat through pasted curl commands and terminal output, i.e. it WAS sent to a coding model. A GitHub token was also stored inside Antigravity's local files. Both were found in the 1 Dec review.
+* **Action**: Telnyx key rotated on ____; GitHub token revoked on ____. The old values no longer work.
+* **Rule since 2 Dec**: secrets live only in the server `.env` (mode 600) and in n8n credentials. Commands use `$TELNYX_API_KEY`, never the value. Chat messages to any AI tool are pasted without keys. The Owner chat blocks key-like text before any model call.
+* No caller audio is recorded; History, NATS and S3 hold masked numbers and redacted text only.
 
 ---
 
@@ -73,3 +75,22 @@
   - Updated `calnode/server.js` to support both SOW 037 (`/api/v1/...`) and SOW 2 (`/v1/event-types/:slug/slots`, `/v1/bookings`) routes.
   - Added `tests/contract.test.js`, `acceptance/SAFI_DRILL.md`, `acceptance/generate_evidence.js`, root `package.json`, and 4 negative security acceptance checks to `tests/acceptance.test.js`.
   - Added live Cloud Supabase REST sync (`syncSupabaseCore`, `pushSupabaseHistory`, `pushSupabaseVerifiedWebhook`) + `POST /api/onboarding/supabase` and UI card in the Protected Vault tab.
+
+### Step 9 (1 Dec, Claude): SOW 037 gap review — request / result / decision
+* **Request**: review the repo, Antigravity chat and SOW 037 for anything remaining.
+* **Result**: found the leaked Telnyx key and GitHub token; in-memory Calnode stub; custom HTML instead of assistant-ui; no ProxyAI; HTTP only; public n8n; no Registry GUIDs; Supabase optional; local folder instead of S3; no MCP; slots bypassing n8n; fictional transfer/outbound numbers; Windmill/Postgres never deployed.
+* **Accepted**: all findings. **Rejected**: none.
+
+### Step 10 (2 Dec, Claude): new AWS account and Day 1 stack
+* **Request**: free option for the 1 GiB server; deployment files.
+* **Result**: new AWS free-plan account, `m7i-flex.large` in `ap-southeast-2`, Elastic IP `16.178.36.74`; `docker-compose.yml` reusing the pinned SOW 2 services + LiteLLM; Caddy HTTPS via sslip.io; `gen-secrets.sh`, `pin-images.sh`; setup runbook.
+* **Accepted**: all. **Changed by Developer**: none.
+
+### Step 11 (2 Dec, Claude): build of the SAFI-supplied equivalents and missing features
+* **Request**: build everything remaining today.
+* **Result** (commits on branch `sow037-build`):
+  - Telephony service rewritten into modules on Supabase Postgres: Registry (template hash, two instances, schema/binding/cross-Owner/duplicate rejection), Owner sign-in with session revocation, durable onboarding state machine with stale-revision and cross-Owner denial, config revisions with a Verification Agent, outbound consent/approval/opt-out/limits/one-at-a-time, signed-event inbox with authorized replay, History outbox to NATS JetStream and S3, suspend/resume with fresh verification, redacted conversation evidence, MCP adapter (Owner + Voice operations).
+  - Owner app rebuilt on the official assistant-ui library; model calls only through LiteLLM.
+  - n8n workflows for slots, booking (Idempotency-Key, 409 passthrough) and outbound; setup script; Windmill qualification job.
+* **Checks actually run**: 38 integration tests against PostgreSQL 16 with stand-in providers (all pass); browser test of the Owner app (pass, no console errors); n8n workflows imported, published and exercised on n8n 2.49.9 (11 cases pass). NOT yet run: anything on the real server, real Telnyx, real Calnode/Windmill containers, real PSTN calls.
+* **Accepted**: ____ (Developer to fill after review). **Rejected**: ____.

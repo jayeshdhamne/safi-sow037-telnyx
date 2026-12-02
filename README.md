@@ -1,95 +1,76 @@
-# SAFI SOW 037: Templated AI Telephony using Telnyx
+# SAFI SOW 037 — Templated AI Telephony (Telnyx Cloud Office)
 
-A production-grade, single-tenant AI Receptionist built on **AWS EC2**, **Telnyx Voice AI**, **n8n**, and **Calnode**.
+A customer-hosted "Office in the Cloud": a Telnyx AI receptionist that answers calls, books real Calnode appointments through n8n, transfers to a person, places consented outbound calls, and is run by a non-technical Owner from an assistant-ui chat.
 
----
-
-## 1. Live Deployment Details
-
-| Component | Target / Value |
-| :--- | :--- |
-| **AWS Region / Machine** | `us-east-1` (N. Virginia), `t3.micro` (Ubuntu 24.04 LTS) |
-| **Server Public IP** | `34.224.33.185` |
-| **Active Telnyx Phone Number** | **`+1 (320) 372-4031`** |
-| **TeXML Application ID** | `3104801469388293832` |
-| **TeXML Inbound URL** | `http://34.224.33.185:3000/texml/inbound` |
-| **AI Assistant Instance 1 (Active)** | `assistant-6cbc639c-8bf6-4815-ae77-e9ca048e2271` |
-| **AI Assistant Instance 2 (Inactive)** | `assistant-58e9db96-c795-4b41-9b1c-7da5c797872c` |
-| **n8n Webhook Dashboard** | `http://34.224.33.185:5678/` |
-| **Calnode Scheduling API** | `http://172.17.0.1:4000/api/v1/availability` |
-
----
-
-## 2. Architecture Overview
+## Architecture
 
 ```
-                      [ Caller on Phone / Browser ]
-                                   │
-                                   ▼ Dials +1 (320) 372-4031
-                      ┌─────────────────────────┐
-                      │    Telnyx Voice AI      │
-                      │  (Native AI Assistant)  │
-                      └────────────┬────────────┘
-                                   │
-                  ┌────────────────┴────────────────┐
-                  │ TeXML Inbound                   │ Tool Calls
-                  ▼                                 ▼
-       ┌──────────────────────┐          ┌──────────────────────┐
-       │   Telephony Engine   │          │   n8n Automation     │
-       │   (Port 3000, PM2)   │          │   (Port 5678, Docker)│
-       └──────────┬───────────┘          └──────────┬───────────┘
-                  │                                 │
-                  └────────────────┬────────────────┘
-                                   │
-                                   ▼
-                       ┌──────────────────────┐
-                       │    Calnode Service   │
-                       │   (Port 4000, PM2)   │
-                       │  - Availability Slots│
-                       │  - Idempotent Booking│
-                       └──────────────────────┘
+Caller ── Telnyx (number + AI Assistant) ──HTTPS──► Caddy :443 ──► telephony :3000 (PM2)
+Owner  ── browser (assistant-ui app) ───────HTTPS──►       │            │
+                                                           │            ├─► n8n :5678 ──► Calnode :4000 / Telnyx API
+                                                           │            ├─► LiteLLM :4100 (ProxyAI equivalent) ──► Telnyx Inference
+                                                           │            ├─► Supabase Postgres (Registry, state, History)
+                                                           │            └─► NATS JetStream :4222 + S3 (History delivery)
+Windmill :8000 (server + worker) runs the Office qualification job (npm run deploy:office)
+All containers bind to 127.0.0.1; only Caddy is public. Admin UIs via SSH tunnel.
 ```
 
----
+## Repository
 
-## 3. How to Test the Live System
+| Path | What |
+| --- | --- |
+| `docker-compose.yml` | Pinned Office stack: NATS, Postgres, Windmill, Calnode 0.14.0, Mailpit, n8n 2.49.9, LiteLLM |
+| `deploy/` | Caddyfile, LiteLLM model catalog, Postgres init |
+| `telephony/` | Office service: TeXML, voice tools, Owner API, MCP adapter, History dispatcher |
+| `owner-ui/` | Owner app on assistant-ui (React/TypeScript) |
+| `n8n/` | Workflows: slots, booking, outbound (`build_workflows.py` regenerates them) |
+| `windmill/` | Qualification script + runner |
+| `db/schema.sql` | Supabase schema with append-only History and immutable Templates |
+| `template/`, `schemas/`, `registry/`, `contracts/` | Root Template, schemas, directed-binding resolver, API contract |
+| `scripts/` | secrets, image pinning, migration, Owner creation, bootstrap, n8n setup, Telnyx configuration |
+| `tests/` | contract tests, integration tests (38), n8n runtime cases, live smoke checks |
+| `acceptance/` | SAFI tester drill and evidence generator |
 
-### A. Phone Call Test (Inbound)
-Dial **`+1 (320) 372-4031`** from any phone:
-1. The AI answers with disclosure: *"Hello, thank you for calling Apex Consulting. I am an AI receptionist. How can I help you today?"*
-2. Ask: *"What are your opening hours?"* $\rightarrow$ AI answers: *"Monday to Friday, 9:00 AM to 5:00 PM EST."*
-3. Ask: *"I'd like to book an appointment for tomorrow."* $\rightarrow$ AI queries Calnode and reads out available slots (10:00 AM, 2:00 PM, 4:00 PM).
-4. Say: *"Book 2:00 PM for Jayesh."* $\rightarrow$ AI triggers n8n, books on Calnode, and confirms your booking ID!
+## Operator commands (on the server, in `~/sow3`)
 
-### B. Automated Endpoint Verification
+```bash
+bash scripts/gen-secrets.sh && nano .env       # once
+docker compose pull && bash scripts/pin-images.sh && docker compose up -d
+npm ci && (cd telephony && npm ci) && (cd owner-ui && npm ci && npm run build)
+npm run db:migrate
+node scripts/create-owner.js you@example.com "Your Name"
+npm run bootstrap -- you@example.com
+npm run n8n:setup                               # then enter the Telnyx key in n8n -> Credentials -> "Telnyx API"
+node scripts/telnyx-configure.js --apply        # points Telnyx at https://16.178.36.74.sslip.io
+pm2 start telephony/index.js --name telephony && pm2 save
+npm run deploy:office                           # Windmill qualification job -> OFFICE READY
+npm run test:live
+```
 
-1. **Verify Inbound TeXML**:
-   ```bash
-   curl http://34.224.33.185:3000/texml/inbound
-   ```
-   *Expected*: Returns XML connecting caller to `assistant-6cbc639c-8bf6-4815-ae77-e9ca048e2271`.
+Full step-by-step instructions: the SOW 037 setup runbook (Claude doc).
 
-2. **Verify Calendar Slots**:
-   ```bash
-   curl http://34.224.33.185:3000/tools/slots
-   ```
-   *Expected*: Returns JSON with available slots from Calnode.
+## SOW 037 acceptance status
 
-3. **Verify Booking via n8n (with Idempotency)**:
-   ```bash
-   curl -X POST http://34.224.33.185:5678/webhook/732b2305-c75e-4835-899b-73a091e4af16 \
-     -H "Content-Type: application/json" \
-     -d '{"name": "Alice Smith", "phone": "+15551234567", "slot_start": "2026-12-01T14:00:00Z"}'
-   ```
-   *Expected*: Returns `{"status":"CONFIRMED", "id":"cal_..."}`.
+Verdicts are only PASS after the live test with saved evidence (`evidence/Annn_*.md`). "Logic tested" = proven by `npm run test:integration` against PostgreSQL with stand-in providers; the live run is still required.
 
----
-
-## 4. Acceptance Criteria Checklist (SOW 037)
-
-- [x] **R01 / A01 / A02**: Root Template in standard JSON Schema, live cloud machine, and two separate registered Telnyx Assistant instances (`assistant-6cbc639c...` and `assistant-58e9db...`).
-- [x] **R03 / A06**: Live inbound phone conversation with AI disclosure and interruption handling.
-- [x] **R04 / A07 / A08**: Real Calnode scheduling via n8n with strict idempotency (no duplicate bookings).
-- [x] **R05 / A09**: TeXML human transfer routing endpoint with unavailable-recipient fallback.
-- [x] **R10 / A16**: Reproducible release manifest, environment config, and operator instructions.
-- [x] **R11 / A17**: Contemporaneous `AI_LOG.md` maintaining secret scrubbing and change logs.
+| Test | Status | Evidence |
+| --- | --- | --- |
+| A01 Office deploy/smoke, manifest matches | Pending live run | `npm run deploy:office` job id |
+| A02 Template + two instances, rejections | Logic tested; pending live | bootstrap output, integration tests |
+| A03 Owner connects Telnyx in protected screen, fees/consent, verification | Logic tested; pending live | |
+| A04 Pause, sign out, restart, resume; stale/other Owner denied | Logic tested; pending live | |
+| A05 FAQ trained by chat, verified, live call reflects it | Logic tested; pending live call | |
+| A06 Real inbound call, disclosure, interruption | Pending live call | |
+| A07 Real Calnode booking via n8n, linked History | Logic tested; pending live call | |
+| A08 No duplicate; unavailable/fault never confirmed | Logic tested; pending live call | |
+| A09 Real transfer + unavailable fallback | BLOCKED until a consenting Human number is verified | |
+| A10 Approved consented outbound call | BLOCKED until a consenting test phone + Telnyx credit | |
+| A11 Denials (unapproved, no consent, expired, limit, opt-out) | Logic tested; pending live | |
+| A12 Signed events; forged/stale/wrong account/unauthorized MCP rejected | Logic tested; pending live | |
+| A13 Replay + restart, no duplicates | Logic tested; pending live | |
+| A14 Owner sees outcomes, redacted evidence, NATS + S3 | Pending live | |
+| A15 Suspend/resume with fresh verification | Logic tested; pending live call | |
+| A16 Live suite from frozen Git SHA | Pending freeze | |
+| A17 AI_LOG contemporaneous; secret scan | In progress (key rotation to record) | `npm run evidence` |
+| A18 Three extra rule-breaking tests | Logic tested (expired approval, model-gateway-down verification, secret in chat) | |
+| A19 SAFI tester drill | BLOCKED until SAFI names a tester | `acceptance/SAFI_DRILL.md` |

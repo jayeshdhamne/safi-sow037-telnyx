@@ -14,20 +14,25 @@ const FILES_TO_HASH = [
   'schemas/directed_binding.schema.json',
   'schemas/booking_request.schema.json',
   'contracts/telephony_api.openapi.yaml',
-  'n8n/sow037_booking_workflow.json',
+  'docker-compose.yml',
+  'deploy/litellm/config.yaml',
+  'deploy/Caddyfile',
+  'n8n/safi_slots.json',
+  'n8n/safi_book.json',
+  'n8n/safi_outbound.json',
+  'windmill/qualify_office.ts',
+  'windmill/qualify_office.js',
   'registry/binding_resolver.js',
   'telephony/index.js',
-  'telephony/public/index.html',
-  'calnode/server.js',
-  'windmill/docker-compose.safi.yml',
-  'windmill/qualify_office.js',
+  'telephony/package-lock.json',
+  'owner-ui/package-lock.json',
   'db/schema.sql',
   'release-manifest.json',
   'AI_LOG.md',
   'DECISIONS.md'
 ];
 
-const secretPattern = /KEY01[A-Za-z0-9_]{10,}|sk-[A-Za-z0-9]{20,}/g;
+const secretPattern = /KEY0[0-9A-Za-z_]{10,}|ghp_[A-Za-z0-9]{10,}|sk-[A-Za-z0-9_-]{20,}|sb_secret_[A-Za-z0-9_-]{8,}|eyJhbGci[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{12,}/g;
 let secretsDetected = [];
 
 const fileHashes = {};

@@ -99,7 +99,9 @@ runTest('T06: Config.json and release-manifest.json match frozen schema rules', 
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'release-manifest.json'), 'utf8'));
   assert.strictEqual(cfg.policy.ai_disclosure, true);
   assert.strictEqual(cfg.policy.recording, false);
-  assert(manifest.telnyx_resources.assistant_instance_1_active.id !== manifest.telnyx_resources.assistant_instance_2_inactive.id);
+  assert(manifest.telnyx_resources.assistant_instance_1.id !== manifest.telnyx_resources.assistant_instance_2.id);
+  assert(!/34\.224\.33\.185/.test(JSON.stringify(manifest)), 'manifest must not reference the old server');
+  assert.strictEqual(cfg.policy.interruption_handling, true);
 });
 
 console.log(`\n══════════════════════════════════════════════`);

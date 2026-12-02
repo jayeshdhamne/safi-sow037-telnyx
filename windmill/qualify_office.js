@@ -1,67 +1,66 @@
 #!/usr/bin/env node
+'use strict';
 /**
- * Windmill / SAFI Office Qualification Workflow (SOW 037 §4 & §7)
- * Usage: npm run deploy:office
- * Verifies Telephony, Calnode, n8n, NATS JetStream (if running), and Template Registry.
+ * npm run deploy:office   (SOW 037 A01: "Windmill deploy/smoke succeeds")
+ *
+ * 1. Makes sure folder f/safi and script f/safi/qualify_office exist in Windmill
+ *    (deploys windmill/qualify_office.ts; a changed file creates a new script version).
+ * 2. Runs it as a Windmill JOB on the Office's worker and waits for the result.
+ * 3. Prints every check, the Windmill job id (evidence) and READY / NOT READY.
+ * Needs WINDMILL_URL, WINDMILL_TOKEN, WINDMILL_WORKSPACE and PUBLIC_BASE_URL in .env.
  */
-
-const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const settingsMod = require('../telephony/lib/settings');
+const axios = require('../telephony/node_modules/axios');
 
-const SERVER = process.env.OFFICE_HOST || 'http://34.224.33.185';
+settingsMod.load({ strict: false }); // loads .env
+const WM = (process.env.WINDMILL_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const WS = process.env.WINDMILL_WORKSPACE || 'safi';
+const TOKEN = process.env.WINDMILL_TOKEN || '';
+const PUBLIC = (process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, '');
+const SCRIPT_PATH = 'f/safi/qualify_office';
 
-function checkHttp(url) {
-  return new Promise((resolve) => {
-    const req = http.get(url, { timeout: 4000 }, (res) => {
-      let body = '';
-      res.on('data', c => body += c);
-      res.on('end', () => resolve({ ok: res.statusCode < 400, status: res.statusCode, body }));
-    });
-    req.on('error', (err) => resolve({ ok: false, error: err.message }));
-    req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'timeout' }); });
+const wm = axios.create({ baseURL: `${WM}/api/w/${WS}`, timeout: 20000, headers: { Authorization: `Bearer ${TOKEN}` }, validateStatus: () => true });
+
+async function ensureScript() {
+  await wm.post('/folders/create', { name: 'safi' }); // 400 "already exists" is fine
+  const content = fs.readFileSync(path.join(__dirname, 'qualify_office.ts'), 'utf8');
+  const cur = await wm.get(`/scripts/get/p/${SCRIPT_PATH}`);
+  if (cur.status === 200 && cur.data?.content === content) return { deployed: false, hash: cur.data.hash };
+  const r = await wm.post('/scripts/create', {
+    path: SCRIPT_PATH,
+    parent_hash: cur.status === 200 ? cur.data.hash : undefined,
+    summary: 'SAFI Office qualification (SOW 037 A01)',
+    description: 'Checks Calnode, n8n, NATS, LiteLLM, Mailpit and the telephony service (+ Supabase, S3) from inside the Office.',
+    content,
+    language: 'bun',
   });
+  if (r.status >= 300) throw new Error(`Windmill refused the script (${r.status}): ${JSON.stringify(r.data).slice(0, 300)}`);
+  return { deployed: true, hash: r.data };
 }
 
-async function qualify() {
-  console.log('\n══════════════════════════════════════════════════');
-  console.log('  SAFI SOW 037 — Office Qualification Check');
-  console.log('══════════════════════════════════════════════════\n');
-
-  const checks = [
-    { name: 'Telephony & Owner Console (:3000)', url: `${SERVER}:3000/health` },
-    { name: 'Calnode Scheduling Engine (:4000)', url: `${SERVER}:4000/health` },
-    { name: 'n8n Workflow Engine (:5678)', url: `${SERVER}:5678/` },
-    { name: 'NATS JetStream Monitor (:8222)', url: 'http://127.0.0.1:8222/varz', optional: true }
-  ];
-
-  let mandatoryFailed = 0;
-  for (const c of checks) {
-    const r = await checkHttp(c.url);
-    if (r.ok) {
-      console.log(`  ✅ ${c.name} — HEALTHY (HTTP ${r.status})`);
-    } else if (c.optional) {
-      console.log(`  ⚠️  ${c.name} — Not reachable locally (${r.error}) [optional if on EC2]`);
-    } else {
-      console.log(`  ❌ ${c.name} — FAILED (${r.error || r.status})`);
-      mandatoryFailed++;
-    }
+async function runJob() {
+  const start = await wm.post(`/jobs/run/p/${SCRIPT_PATH}`, { public_health_url: `${PUBLIC}/health` });
+  if (start.status >= 300) throw new Error(`could not start the job (${start.status}): ${JSON.stringify(start.data).slice(0, 200)}`);
+  const jobId = String(start.data).replace(/"/g, '');
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const r = await wm.get(`/jobs_u/completed/get_result_maybe/${jobId}`);
+    if (r.status === 200 && r.data?.completed) return { jobId, result: r.data.result, success: r.data.success };
   }
-
-  // Check Root Template & Manifest integrity
-  const manifestPath = path.join(__dirname, '..', 'release-manifest.json');
-  const templatePath = path.join(__dirname, '..', 'template', 'root_template.json');
-  if (fs.existsSync(manifestPath) && fs.existsSync(templatePath)) {
-    console.log('  ✅ Release Manifest & Root Template present');
-  } else {
-    console.log('  ❌ Missing release-manifest.json or root_template.json');
-    mandatoryFailed++;
-  }
-
-  console.log('\n══════════════════════════════════════════════════');
-  console.log(`  Qualification Result: ${mandatoryFailed === 0 ? 'READY' : 'BLOCKED'}`);
-  console.log('══════════════════════════════════════════════════\n');
-  process.exit(mandatoryFailed > 0 ? 1 : 0);
+  throw new Error(`job ${jobId} did not finish within 120 s (check Windmill -> Runs)`);
 }
 
-qualify();
+(async () => {
+  if (!TOKEN) throw new Error('WINDMILL_TOKEN is empty in .env (Windmill -> Workspace settings -> Tokens)');
+  if (!PUBLIC.startsWith('https://')) throw new Error('PUBLIC_BASE_URL must be the https:// address');
+  console.log('\nSAFI SOW 037 — Office qualification (runs as a Windmill job)\n');
+  const s = await ensureScript();
+  console.log(`Windmill script ${SCRIPT_PATH} ${s.deployed ? 'deployed (new version)' : 'already current'}`);
+  const { jobId, result } = await runJob();
+  for (const c of result?.checks || []) console.log(`  ${c.ok ? 'OK  ' : 'FAIL'}  ${c.name.padEnd(36)} ${c.detail}`);
+  console.log(`\nWindmill job id: ${jobId}   (${WM}/run/${jobId}?workspace=${WS})`);
+  console.log(result?.ready ? '\nOFFICE READY\n' : '\nOFFICE NOT READY — fix the FAIL lines above\n');
+  process.exitCode = result?.ready ? 0 : 1;
+})().catch((e) => { console.error(`\nQualification could not run: ${e.message}\n`); process.exitCode = 2; });
