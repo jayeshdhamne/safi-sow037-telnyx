@@ -448,7 +448,7 @@ function create({ settings, telnyx, n8n, llm }) {
     const key = bookingKey(inst.instance_guid, startIso, phone);
 
     const prior = await q('SELECT booking_id, start_at FROM booking_links WHERE idempotency_key = $1', [key]);
-    if (prior.rowCount) return { status: 'CONFIRMED', booking_id: prior.rows[0].booking_id, start: prior.rows[0].start_at, duplicate: true };
+    if (prior.rowCount) return { status: 'CONFIRMED', booking_id: prior.rows[0].booking_id, start: new Date(prior.rows[0].start_at).toISOString().replace('.000Z', 'Z'), duplicate: true };
 
     const digits = String(phone || '').replace(/\D/g, '') || 'unknown';
     let res;
@@ -465,7 +465,7 @@ function create({ settings, telnyx, n8n, llm }) {
       if (e.status === 409 || /no longer available/i.test(e.message)) {
         await admitSimple(inst.instance_guid, 'booking_unavailable', { start: startIso });
         let alternatives = [];
-        try { alternatives = (await availableSlots({ date: startIso.slice(0, 10) })).slots.slice(0, 3); } catch {}
+        try { alternatives = (await availableSlots({ date: startIso.slice(0, 10) })).slots.filter((x) => Date.parse(x.start) !== Date.parse(startIso)).slice(0, 3); } catch {}
         return { status: 'UNAVAILABLE', message: 'That time was just taken. Offer one of the alternatives.', alternatives };
       }
       await admitSimple(inst.instance_guid, 'booking_failed', { start: startIso, error: String(e.message).slice(0, 200) });

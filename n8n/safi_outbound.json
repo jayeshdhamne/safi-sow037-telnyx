@@ -1,0 +1,213 @@
+{
+  "name": "SAFI \u00b7 Outbound AI call",
+  "nodes": [
+    {
+      "id": "84861699-1151-5d7b-be81-297d4863f6ef",
+      "name": "Outbound request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "3efe9f14-eb5f-59fa-be14-5d0261bef478",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safi-outbound",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "3e34145e-ebe0-51a5-a01b-c75976a55c04",
+      "name": "Approved call details?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "99dbd860-3f6a-53d5-ab96-3858a68233c0",
+              "leftValue": "={{ $json.body.approval_guid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "ab1b23e9-431c-5014-ab87-da994574f1b0",
+              "leftValue": "={{ $json.body.to }}",
+              "rightValue": "^\\+[1-9]\\d{6,14}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "a92b4be7-5e69-505c-8425-6680ea558bed",
+              "leftValue": "={{ $json.body.from }}",
+              "rightValue": "^\\+[1-9]\\d{6,14}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "f9983930-c0b3-59bb-8096-ff020d4cd654",
+              "leftValue": "={{ $json.body.texml_app_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "3d2985cf-bf70-5e5f-b4b1-77acbb31f9a7",
+              "leftValue": "={{ $json.body.assistant_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ecc99039-a85e-50c9-a79e-d7fe5768cdb2",
+      "name": "Telnyx AI call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telnyx.com/v2/texml/ai_calls/{{ encodeURIComponent($json.body.texml_app_id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ From: $json.body.from, To: $json.body.to, AIAssistantId: $json.body.assistant_id }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "fced4b05-7571-5b55-9d69-503299a639fe",
+      "name": "Return call",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.statusCode < 300 ? { ok: true, provider_call_id: $json.body.call_sid || ($json.body.data || {}).call_sid || $json.body.sid || ($json.body.data || {}).sid || null } : { ok: false, error: ((($json.body || {}).errors || [])[0] || {}).detail || 'Telnyx rejected the call' } }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode < 300 ? 200 : 502 }}"
+        }
+      }
+    },
+    {
+      "id": "3bf65e90-d6fb-5521-8685-4fb00662db5a",
+      "name": "Reject unapproved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        440,
+        120
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: 'approval_guid, E.164 to/from, texml_app_id and assistant_id are required' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Outbound request": {
+      "main": [
+        [
+          {
+            "node": "Approved call details?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved call details?": {
+      "main": [
+        [
+          {
+            "node": "Telnyx AI call",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject unapproved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telnyx AI call": {
+      "main": [
+        [
+          {
+            "node": "Return call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
+  },
+  "id": "safiOutbound0001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

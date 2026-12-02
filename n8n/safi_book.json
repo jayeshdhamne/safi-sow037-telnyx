@@ -1,0 +1,221 @@
+{
+  "name": "SAFI \u00b7 Calnode booking",
+  "nodes": [
+    {
+      "id": "dcb7e95c-d15f-57ea-b532-58ca862d6f7f",
+      "name": "Booking request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a9962a28-568d-523d-9401-502e861d6350",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safi-book",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "7ab5bee7-4458-5535-a89e-c35dca49bb33",
+      "name": "Complete request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e6bd2f3a-2572-5183-a53d-834373019a18",
+              "leftValue": "={{ $json.body.idempotency_key }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "dc2b7bee-7534-57ce-9c56-99f6a473cb00",
+              "leftValue": "={{ $json.body.event_type_slug }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "068b910e-9538-5273-9552-f3f9cbe75655",
+              "leftValue": "={{ $json.body.start_at }}",
+              "rightValue": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "31fbd17c-34a7-5732-b8b7-618ff3776e33",
+              "leftValue": "={{ $json.body.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "2da165ef-a032-5300-9385-2fefa230f204",
+              "leftValue": "={{ $json.body.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9c7b10c4-8f28-55b5-8e7b-9e38fe719936",
+      "name": "Calnode booking",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://calnode:3000/v1/bookings",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.body.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ event_type_slug: $json.body.event_type_slug, start_at: $json.body.start_at, name: $json.body.name, email: $json.body.email, phone: $json.body.phone || '', timezone: $json.body.timezone || 'America/New_York' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "3f5fbe80-774b-50ce-bb4d-4de756efa9ae",
+      "name": "Return booking",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.statusCode < 300 ? { ok: true, replayed: String(($json.headers || {})['idempotency-replayed'] || '') === 'true', booking: $json.body } : { ok: false, status: $json.statusCode, error: ($json.body && $json.body.error) || 'booking failed' } }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      }
+    },
+    {
+      "id": "f8a2671e-11bd-5b96-9ac8-456ae1443059",
+      "name": "Reject incomplete",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        440,
+        120
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: 'idempotency_key, event_type_slug, start_at, name and email are required' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Booking request": {
+      "main": [
+        [
+          {
+            "node": "Complete request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete request?": {
+      "main": [
+        [
+          {
+            "node": "Calnode booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject incomplete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calnode booking": {
+      "main": [
+        [
+          {
+            "node": "Return booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
+  },
+  "id": "safiBook00000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

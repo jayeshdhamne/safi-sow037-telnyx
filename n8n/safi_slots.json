@@ -1,0 +1,195 @@
+{
+  "name": "SAFI \u00b7 Calnode slots",
+  "nodes": [
+    {
+      "id": "0b6a74b1-f5f6-53f0-81b6-703cb2f013c5",
+      "name": "Slots request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "48cb6e11-cbaf-51a1-836a-130cba7fb142",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safi-slots",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "a3864e66-6b09-52da-b0b8-596ff8f3cbee",
+      "name": "Valid dates?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7f5a8fb2-274e-51b6-ae44-b1413380627a",
+              "leftValue": "={{ $json.body.from }}",
+              "rightValue": "^\\d{4}-\\d{2}-\\d{2}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "596f95de-0cbe-5d73-a1d3-16902766a1a6",
+              "leftValue": "={{ $json.body.to }}",
+              "rightValue": "^\\d{4}-\\d{2}-\\d{2}$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1508befc-1954-56d5-9e1c-48a0d2ae586d",
+      "name": "Calnode slots",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        -100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://calnode:3000/v1/event-types/{{ encodeURIComponent($json.body.event_slug || 'intro-call') }}/slots",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "from",
+              "value": "={{ $json.body.from }}"
+            },
+            {
+              "name": "to",
+              "value": "={{ $json.body.to }}"
+            },
+            {
+              "name": "tz",
+              "value": "={{ $json.body.tz || 'America/New_York' }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "0c648df4-b4b1-5bbf-bff6-020d8e88bacb",
+      "name": "Return slots",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.statusCode < 300 ? { slots: $json.body.slots || [], hosts: $json.body.hosts || {} } : { error: ($json.body && $json.body.error) || 'calendar error' } }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      }
+    },
+    {
+      "id": "ff563d75-6fa2-5c35-9962-a923a35a3987",
+      "name": "Reject bad dates",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        440,
+        120
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: 'from and to must be YYYY-MM-DD' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Slots request": {
+      "main": [
+        [
+          {
+            "node": "Valid dates?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid dates?": {
+      "main": [
+        [
+          {
+            "node": "Calnode slots",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject bad dates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calnode slots": {
+      "main": [
+        [
+          {
+            "node": "Return slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
+  },
+  "id": "safiSlots0000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}
