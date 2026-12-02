@@ -1,0 +1,23 @@
+# LiteLLM — approved model catalog (ProxyAI-equivalent, SOW 037 §4)
+# Only the aliases below can be called. Apps use the alias, never the raw model,
+# so changing a model is a reviewed edit to this file (record it in DECISIONS.md).
+#
+# Upstream: Telnyx Inference (OpenAI-compatible) — billed to the Owner's Telnyx account.
+# TODO before freeze: confirm the exact model ID in DECISIONS.md and the manifest.
+
+model_list:
+  # Onboarding / Configuration / Verification agents (Owner chat)
+  - model_name: owner-agent
+    litellm_params:
+      model: openai/zai-org/GLM-5.3-Flash
+      api_base: https://api.telnyx.com/v2/ai
+      api_key: os.environ/TELNYX_API_KEY
+      timeout: 60
+
+litellm_settings:
+  drop_params: true
+  num_retries: 0          # no silent retries (SOW: no automatic retries)
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL

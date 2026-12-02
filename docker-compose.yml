@@ -1,0 +1,169 @@
+# ==============================================================================
+# SAFI SOW 037 — Cloud Office Stack (Day 1)
+# Reused from SOW 2 (tact-orch-001): NATS, Postgres, Windmill, Calnode, Mailpit, n8n
+# Added for SOW 037: LiteLLM (ProxyAI-equivalent model gateway)
+# Removed vs SOW 2: Gate adapter + LiveKit (SOW 037 §12.1 excludes LiveKit)
+#
+# Rules:
+#   * Every port is bound to 127.0.0.1 — only Caddy (443) is public.
+#   * Every image is pinned by digest. Images still on a tag are pinned by
+#     running scripts/pin-images.sh once (it rewrites this file in place).
+#   * Telephony service (Node, PM2) runs on the host at 127.0.0.1:3000.
+# ==============================================================================
+
+services:
+
+  # ─── NATS + JetStream (minimized event distribution) ───────────────────────
+  nats:
+    image: nats:2.15.3-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
+    container_name: safi-nats
+    command: "-js -sd /data -m 8222"
+    ports:
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+    volumes:
+      - nats-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8222/varz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ─── PostgreSQL 16 (Windmill + LiteLLM databases) ──────────────────────────
+  postgres:
+    image: postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    container_name: safi-postgres
+    environment:
+      POSTGRES_DB: windmill
+      POSTGRES_USER: windmill
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?set in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./deploy/postgres-init:/docker-entrypoint-initdb.d:ro
+    shm_size: 512m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U windmill"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Windmill Server (mandatory platform component, SOW 037 §4) ────────────
+  windmill-server:
+    image: ghcr.io/windmill-labs/windmill:1.875.0@sha256:39d81c287947d4b787574df071a5723f8b3a809422bf2c24e900635cc35a63ad
+    container_name: safi-windmill-server
+    environment:
+      DATABASE_URL: postgresql://windmill:${POSTGRES_PASSWORD}@postgres:5432/windmill?sslmode=disable
+      MODE: server
+      BASE_URL: http://localhost:8000
+      DISABLE_EMAIL: "true"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - windmill-data:/tmp/windmill
+    restart: unless-stopped
+
+  # ─── Windmill Worker ───────────────────────────────────────────────────────
+  windmill-worker:
+    image: ghcr.io/windmill-labs/windmill:1.875.0@sha256:39d81c287947d4b787574df071a5723f8b3a809422bf2c24e900635cc35a63ad
+    container_name: safi-windmill-worker
+    environment:
+      DATABASE_URL: postgresql://windmill:${POSTGRES_PASSWORD}@postgres:5432/windmill?sslmode=disable
+      MODE: worker
+      WORKER_GROUP: default
+    depends_on:
+      - windmill-server
+    volumes:
+      - windmill-data:/tmp/windmill
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+  # ─── Calnode 0.14.0 (official image — replaces the in-memory stub) ─────────
+  # Host port 4000 -> container 3000 (host 3000 is the telephony service)
+  calnode:
+    image: ghcr.io/calnode/calnode:0.14.0@sha256:120f1434d02c409b25f981a163cd4408db3e3f3ea571abc4c1e3e922f292af80
+    container_name: safi-calnode
+    environment:
+      PORT: "3000"
+      BASE_URL: "http://localhost:4000"
+      CALNODE_ENCRYPTION_KEY: ${CALNODE_ENCRYPTION_KEY:?set in .env}
+      DATABASE_URL: sqlite:///data/calnode.db
+      # Booking confirmation emails go to Mailpit only — nothing leaves the server
+      EMAIL_SMTP_HOST: mailpit
+      EMAIL_SMTP_PORT: "1025"
+      EMAIL_FROM_ADDRESS: bookings@safi-office.local
+    ports:
+      - "127.0.0.1:4000:3000"
+    volumes:
+      - calnode-data:/data
+    depends_on:
+      - mailpit
+    restart: unless-stopped
+
+  # ─── Mailpit (catches every email — nothing leaves the box) ────────────────
+  mailpit:
+    image: axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
+    container_name: safi-mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  # ─── n8n (stable release; pinned by scripts/pin-images.sh) ────────────────
+  # Not public: Telnyx never calls n8n directly. The telephony service calls
+  # n8n on 127.0.0.1 with the X-Webhook-Secret header.
+  n8n:
+    image: n8nio/n8n:stable
+    container_name: safi-n8n
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?set in .env}
+      - GENERIC_TIMEZONE=America/New_York
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+    restart: unless-stopped
+
+  # ─── LiteLLM (ProxyAI-equivalent: approved model gateway) ─────────────────
+  # One OpenAI-compatible endpoint; only models listed in
+  # deploy/litellm/config.yaml are reachable. Pinned by scripts/pin-images.sh.
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: safi-litellm
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set in .env}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?set in .env}
+      TELNYX_API_KEY: ${TELNYX_API_KEY:?set in .env}
+      STORE_MODEL_IN_DB: "False"
+    ports:
+      - "127.0.0.1:4100:4000"
+    volumes:
+      - ./deploy/litellm/config.yaml:/app/config.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  nats-data:
+  pg-data:
+  windmill-data:
+  calnode-data:
+  n8n-data:

@@ -1,0 +1,18 @@
+# /etc/caddy/Caddyfile — the ONLY public entry point (ports 80/443).
+# Caddy gets a Let's Encrypt certificate for this name automatically.
+# Everything else (n8n, Windmill, Calnode, Mailpit, LiteLLM, NATS) stays on 127.0.0.1.
+
+16.178.36.74.sslip.io {
+    encode gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+
+    # Telephony service: TeXML webhooks, voice tools, Owner API + UI
+    reverse_proxy 127.0.0.1:3000
+}

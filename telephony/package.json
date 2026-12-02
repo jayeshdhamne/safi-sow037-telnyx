@@ -1,12 +1,20 @@
 {
   "name": "safi-telephony-service",
-  "version": "1.0.0",
-  "description": "SAFI SOW 037 Telephony & Owner Conversational Console",
+  "version": "2.0.0",
+  "private": true,
+  "description": "SAFI SOW 037 Office service: TeXML, voice tools, Owner API, MCP adapter, History",
   "main": "index.js",
+  "engines": { "node": ">=20 <21 || >=22" },
+  "scripts": { "start": "node index.js" },
   "dependencies": {
-    "axios": "^1.7.2",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.19.2"
+    "@aws-sdk/client-s3": "3.1183.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "8.20.0",
+    "axios": "1.21.1",
+    "dotenv": "16.6.1",
+    "express": "4.22.3",
+    "nats": "2.29.3",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
   }
 }
