@@ -20,3 +20,6 @@ npm-debug.log*
 .DS_Store
 venv/
 __pycache__/
+
+# Owner UI build output (built on the server: cd owner-ui && npm ci && npm run build)
+owner-ui/dist/

@@ -116,11 +116,11 @@ services:
       - "127.0.0.1:8025:8025"
     restart: unless-stopped
 
-  # ─── n8n (stable release; pinned by scripts/pin-images.sh) ────────────────
+  # ─── n8n 2.49.9 (stable line; digest added by scripts/pin-images.sh) ──────
   # Not public: Telnyx never calls n8n directly. The telephony service calls
   # n8n on 127.0.0.1 with the X-Webhook-Secret header.
   n8n:
-    image: n8nio/n8n:stable
+    image: n8nio/n8n:2.49.9
     container_name: safi-n8n
     environment:
       - N8N_HOST=localhost
