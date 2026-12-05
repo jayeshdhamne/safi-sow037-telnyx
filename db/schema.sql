@@ -186,6 +186,17 @@ DROP TRIGGER IF EXISTS template_guard ON registered_templates;
 CREATE TRIGGER template_guard BEFORE UPDATE OR DELETE ON registered_templates
   FOR EACH ROW EXECUTE FUNCTION template_immutable();
 
+CREATE OR REPLACE FUNCTION forbid_truncate() RETURNS trigger AS $$
+BEGIN RAISE EXCEPTION '% is append-only / immutable (truncate forbidden)', TG_TABLE_NAME; END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS history_truncate_guard ON history_outbox;
+CREATE TRIGGER history_truncate_guard BEFORE TRUNCATE ON history_outbox
+  FOR EACH STATEMENT EXECUTE FUNCTION forbid_truncate();
+
+DROP TRIGGER IF EXISTS template_truncate_guard ON registered_templates;
+CREATE TRIGGER template_truncate_guard BEFORE TRUNCATE ON registered_templates
+  FOR EACH STATEMENT EXECUTE FUNCTION forbid_truncate();
+
 -- ─── Row-level security: nobody but the server's database role gets in ───────
 ALTER TABLE owners                 ENABLE ROW LEVEL SECURITY;
 ALTER TABLE offices                ENABLE ROW LEVEL SECURITY;

@@ -396,6 +396,7 @@ const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'applic
   await t('A13/A14 History is append-only and minimized (no full phone numbers)', async () => {
     await assert.rejects(pg.query('DELETE FROM history_outbox'), /append-only/);
     await assert.rejects(pg.query(`UPDATE history_outbox SET event_type = 'x'`), /immutable/);
+    await assert.rejects(pg.query('TRUNCATE history_outbox CASCADE'), /truncate forbidden/);
     const all = JSON.stringify((await pg.query('SELECT minimized_payload FROM history_outbox')).rows);
     assert.ok(!all.includes('+13465550101') && !all.includes('+13465550199'), 'no full phone numbers in History');
   });
