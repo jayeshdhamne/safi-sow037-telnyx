@@ -29,6 +29,7 @@ function load({ strict = true } = {}) {
     dbUrl: get('SUPABASE_DB_URL'),
     sessionSecret: get('SESSION_SECRET'),
     toolSecret: get('VOICE_TOOL_SECRET'),
+    texmlSecret: opt('TEXML_SECRET', ''),
 
     telnyx: {
       apiKey: get('TELNYX_API_KEY'),

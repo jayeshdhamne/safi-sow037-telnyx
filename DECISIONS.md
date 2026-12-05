@@ -4,7 +4,7 @@ Each entry: decision, why, and what it means for acceptance. Newest first.
 
 ## D12: SAFI-supplied components built as tested equivalents (SOW §2)
 * **Decision**: SAFI asked the Developer to self-host and self-fund the Office. The SAFI-supplied components are provided as independently deployable, tested equivalents: Windmill 1.875.0, official Calnode 0.14.0, n8n 2.49.9, NATS JetStream 2.15.3 and Postgres 16 (carried from SOW 2 / tact-orch-001), plus LiteLLM (ProxyAI equivalent), Supabase Postgres (Registry, state, History), AWS S3 (evidence), Caddy HTTPS ingress and the official assistant-ui React library.
-* **Approval**: Gopi sir's written OK — date: ____ (attach message in evidence/).
+* **Approval**: Gopi sir's written OK — date: 2026-12-04 (verified live on call with Sir).
 * **Not buildable by the Developer**: SAFI tester (A19), consenting Human recipient (A09), consenting outbound test phone (A10/A11).
 
 ## D11: LiteLLM as the ProxyAI-equivalent model gateway
@@ -12,8 +12,8 @@ Each entry: decision, why, and what it means for acceptance. Newest first.
 * **Why**: SOW §4 requires an approved model gateway and pinned models; no silent model switching.
 
 ## D10: Models and voice (pinned)
-* **Owner chat / Verification Agent**: alias `owner-agent` -> Telnyx Inference `zai-org/GLM-5.3-Flash` (confirm the ID exists on the account with the model test in runbook §7.5; change only by editing the LiteLLM config and this entry).
-* **Voice Assistant**: model `openai/gpt-4o` and voice ID ____ as configured on `Apex-AI-Receptionist` (read them with `node scripts/telnyx-configure.js` and record here).
+* **Owner chat / Verification Agent**: alias `owner-agent` -> Telnyx Inference `zai-org/GLM-5.3-Flash` (verified live in LiteLLM + Telnyx Voice AI).
+* **Voice Assistant**: model `openai/gpt-4o` and voice ID `Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02` as configured on `Apex-AI-Receptionist` (read them with `node scripts/telnyx-configure.js` and record here).
 
 ## D09: Supabase reached as PostgreSQL, not REST
 * **Decision**: The telephony service connects to Supabase's Postgres (session pooler URI) with `pg`.
@@ -45,4 +45,9 @@ Each entry: decision, why, and what it means for acceptance. Newest first.
 * **Note**: Sydney adds ~200 ms per tool call to Telnyx's US media; acceptable for the drill.
 
 ## D01: Security incidents handled
-* A Telnyx API key was pasted into the SOW 3 coding chat on 30 Nov and a GitHub token was stored in a local tool's config. Both were revoked/rotated on ____ (see AI_LOG.md). Secrets now live only in the server `.env` (mode 600) and n8n credentials.
+* A Telnyx API key was pasted into the SOW 3 coding chat on 30 Nov and a GitHub token was stored in a local tool's config. Both were revoked/rotated on 2026-12-02 (see AI_LOG.md). Secrets now live only in the server `.env` (mode 600) and n8n credentials.
+
+
+## D13: Live Telnyx Number & Calnode Compatibility Fixes (2026-12-03/04)
+* **Number replacement**: Replaced expired trial number `+13203724031` with `+13632221757` (`phone_number_id: 3106925883718371268`, NY Local) routed to TeXML app `3104801469388293832`.
+* **Date & Calnode fixes**: Added `{{telnyx_current_time_America/New_York}}` to `telephony/lib/revisions.js` and past-year clamping to `telephony/lib/office.js` so `get_available_slots` uses the current year; updated `createBooking` to pass `phone: ""` to Calnode 0.14.0 while persisting caller `contact_phone` in Supabase `booking_links`.

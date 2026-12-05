@@ -67,14 +67,16 @@ const mask = (t) => JSON.parse(JSON.stringify(t).replace(settings.toolSecret, '*
   if (!base.startsWith('https://')) throw new Error('PUBLIC_BASE_URL must be https://');
   const a = (await http.get(`/ai/assistants/${settings.telnyx.assistantId}`)).data;
   const assistant = a.data || a;
-  const keep = (assistant.tools || []).filter((t) => t.type !== 'webhook');
+  const keep = (assistant.tools || []).filter((t) => t.type !== 'webhook' && !t.shared);
   const tools = [...keep, ...webhookTools];
   console.log(`Assistant ${assistant.name || settings.telnyx.assistantId}`);
   console.log(`  keeping ${keep.length} non-webhook tool(s): ${keep.map((t) => t.type).join(', ') || 'none'}`);
   console.log(`  setting webhook tools: ${webhookTools.map((t) => t.webhook.name).join(', ')}`);
   console.log(`  model: ${assistant.model}   voice: ${assistant.voice_settings?.voice || '(see portal)'}`);
-  const texml = { voice_url: `${base}/texml/inbound`, voice_method: 'post', status_callback: `${base}/webhooks/telnyx`, status_callback_method: 'post' };
-  console.log(`TeXML app ${settings.telnyx.texmlAppId}: ${JSON.stringify(texml)}`);
+  const inboundUrl = settings.texmlSecret ? `${base}/texml/inbound?token=${encodeURIComponent(settings.texmlSecret)}` : `${base}/texml/inbound`;
+  const texml = { voice_url: inboundUrl, voice_method: 'post', status_callback: `${base}/webhooks/telnyx`, status_callback_method: 'post' };
+  const maskedTexml = { ...texml, voice_url: texml.voice_url.replace(/token=[^&]+/, "token=***") };
+  console.log(`TeXML app ${settings.telnyx.texmlAppId}: ${JSON.stringify(maskedTexml)}`);
   if (!apply) { console.log('\nDry run only. Re-run with --apply to change Telnyx.'); console.log(JSON.stringify(mask(webhookTools), null, 2)); return; }
   await http.post(`/ai/assistants/${settings.telnyx.assistantId}`, { tools });
   await http.patch(`/texml_applications/${settings.telnyx.texmlAppId}`, texml);

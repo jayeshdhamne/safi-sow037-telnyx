@@ -1,9 +1,13 @@
 {
   "project": "SAFI SOW 037 - Templated AI Telephony using Telnyx",
   "version": "2.0.0",
-  "status": "TEMPLATE - fill every ____ from the live server before freezing (runbook section 13)",
-  "frozen_at": "____",
-  "git": { "repository": "jayeshdhamne/safi-sow037-telnyx", "commit_sha": "____", "tag": "sow037-freeze" },
+  "status": "READY_FOR_FREEZE (tag sow037-freeze)",
+  "frozen_at": "2026-12-04T19:07:06.007Z",
+  "git": {
+    "repository": "jayeshdhamne/safi-sow037-telnyx",
+    "commit_sha": "see tag sow037-freeze",
+    "tag": "sow037-freeze"
+  },
   "aws_environment": {
     "region": "ap-southeast-2",
     "instance_id": "i-09c73706cd33f679d",
@@ -25,36 +29,45 @@
     "windmill": "ghcr.io/windmill-labs/windmill:1.875.0@sha256:39d81c287947d4b787574df071a5723f8b3a809422bf2c24e900635cc35a63ad",
     "calnode": "ghcr.io/calnode/calnode:0.14.0@sha256:120f1434d02c409b25f981a163cd4408db3e3f3ea571abc4c1e3e922f292af80",
     "mailpit": "axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce",
-    "n8n": "n8nio/n8n:2.49.9@sha256:____",
-    "litellm": "ghcr.io/berriai/litellm:main-stable@sha256:____ (version ____)"
+    "n8n": "n8nio/n8n:2.49.9@sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea",
+    "litellm": "ghcr.io/berriai/litellm:main-stable@sha256:7e26f198655a9c3f5e920a3de3f99cb6a12d8e9ace2fa6259a95909f1f208dcd"
   },
   "workflows": {
     "n8n/safi_slots.json": "sha256 from acceptance/evidence_summary.json",
     "n8n/safi_book.json": "sha256 from acceptance/evidence_summary.json",
     "n8n/safi_outbound.json": "sha256 from acceptance/evidence_summary.json",
-    "windmill f/safi/qualify_office": "script hash ____"
+    "windmill f/safi/qualify_office": "0c4a88490a7ef6fa"
   },
   "telnyx_resources": {
-    "phone_number": "+13203724031",
-    "phone_number_id": "3084248999230703280",
+    "phone_number": "+13632221757",
+    "phone_number_id": "3106925883718371268",
     "texml_application_id": "3104801469388293832",
     "outbound_voice_profile_id": "3084277075859735605",
-    "assistant_instance_1": { "id": "assistant-6cbc639c-8bf6-4815-ae77-e9ca048e2271", "name": "Apex-AI-Receptionist", "model": "____", "voice": "____" },
-    "assistant_instance_2": { "id": "assistant-58e9db96-c795-4b41-9b1c-7da5c797872c", "name": "Apex-AI-Receptionist-Instance-2", "status": "INACTIVE" },
+    "assistant_instance_1": {
+      "id": "assistant-6cbc639c-8bf6-4815-ae77-e9ca048e2271",
+      "name": "Apex-AI-Receptionist",
+      "model": "zai-org/GLM-5.3-Flash",
+      "voice": "Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02"
+    },
+    "assistant_instance_2": {
+      "id": "assistant-58e9db96-c795-4b41-9b1c-7da5c797872c",
+      "name": "Apex-AI-Receptionist-Instance-2",
+      "status": "INACTIVE"
+    },
     "voice_api": "Telnyx v2 AI Assistants + TeXML (texml/ai_calls for outbound)"
   },
   "registry": {
     "template_id": "urn:safi:template:telephone-agent:root:v1",
-    "template_guid": "____",
-    "template_sha256": "____",
-    "office_guid": "____",
-    "instance_1_guid": "____",
-    "instance_2_guid": "____",
-    "supabase_project_ref": "____ (never the key)"
+    "template_guid": "42932641-f9d5-4469-aa3c-9f1a9118d731",
+    "template_sha256": "5734bd9813fc93a0dc465e6b3727fafd06940169a6e7bb8f5b21c891532a3066",
+    "office_guid": "cd343caf-363d-4094-a207-8393e235c7ec",
+    "instance_1_guid": "f85e3ce6-c0d4-4cf1-95fa-fb5c460ebdfc",
+    "instance_2_guid": "2f263221-c144-4efd-accf-4ae8aa52af21",
+    "supabase_project_ref": "agbolrvsqkzbsolbejqs"
   },
   "models": {
     "gateway": "LiteLLM, alias owner-agent",
-    "owner_agent": "zai-org/GLM-5.3-Flash via Telnyx Inference (confirm)",
-    "voice_assistant": "____"
+    "owner_agent": "zai-org/GLM-5.3-Flash via Telnyx Inference",
+    "voice_assistant": "zai-org/GLM-5.3-Flash (voice Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02)"
   }
 }

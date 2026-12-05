@@ -92,7 +92,10 @@ function create({ office, llm }) {
   function card(kind, title, details, actions, extra = {}) {
     const id = `${kind}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const c = { id, kind, title, details, actions, ...extra };
-    if (['consent', 'status_change'].includes(kind)) pending.set(id, { ...c, created: Date.now() });
+    if (['consent', 'status_change'].includes(kind)) {
+      if (pending.size > 200) { const cutoff = Date.now() - 30 * 60 * 1000; for (const [k, v] of pending) if (v.created < cutoff) pending.delete(k); }
+      pending.set(id, { ...c, created: Date.now() });
+    }
     return c;
   }
 
@@ -125,7 +128,7 @@ function create({ office, llm }) {
             ? 'I prepared and verified the change. Review it below and press **Activate** to put it live.'
             : 'I prepared the change, but verification failed. See the failed checks below.';
         } else if (name === 'record_consent') {
-          cards.push(card('consent', `Record consent for ${args.phone}`, args, ['confirm', 'dismiss'], { payload: args }));
+          cards.push(card('consent', `Record consent for ${args.phone}`, args, ['confirm', 'dismiss'], { payload: args, ownerGuid: owner.owner_guid, instanceGuid }));
           if (!reply) reply = 'Please confirm this consent record below.';
         } else if (name === 'propose_outbound_call') {
           const a = await office.requestOutbound(owner.owner_guid, instanceGuid, args);
@@ -137,7 +140,7 @@ function create({ office, llm }) {
             if (!reply) reply = 'Review the call below. Nothing is dialled until you press **Approve & dial**.';
           }
         } else if (name === 'propose_status_change') {
-          cards.push(card('status_change', args.action === 'SUSPEND' ? 'Suspend the receptionist' : 'Resume the receptionist', args, ['confirm', 'dismiss'], { payload: args }));
+          cards.push(card('status_change', args.action === 'SUSPEND' ? 'Suspend the receptionist' : 'Resume the receptionist', args, ['confirm', 'dismiss'], { payload: args, ownerGuid: owner.owner_guid, instanceGuid }));
           if (!reply) reply = 'Please confirm below.';
         } else if (name === 'get_status') {
           reply = reply || `Receptionist is **${status.status}**, onboarding is **${status.onboarding?.stage}**, live configuration is revision ${status.active_revision?.revision ?? 'none'}.`;
@@ -160,6 +163,7 @@ function create({ office, llm }) {
     }
     const c = pending.get(cardId);
     if (!c || Date.now() - c.created > 30 * 60 * 1000) throw Object.assign(new Error('this card expired; ask again'), { status: 410 });
+    if (c.ownerGuid !== owner.owner_guid || c.instanceGuid !== instanceGuid) throw Object.assign(new Error('card does not belong to this owner or instance'), { status: 403 });
     pending.delete(cardId);
     if (action === 'dismiss') return { dismissed: true };
     if (c.kind === 'consent' && action === 'confirm') return office.recordConsent(owner.owner_guid, instanceGuid, c.payload);

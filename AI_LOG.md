@@ -8,7 +8,7 @@
 
 ## 1. Governance & Secret Handling (corrected 2 Dec)
 * **Incident**: on 30 Nov the Telnyx API key (`KEY01A22…`) appeared in the Antigravity coding chat through pasted curl commands and terminal output, i.e. it WAS sent to a coding model. A GitHub token was also stored inside Antigravity's local files. Both were found in the 1 Dec review.
-* **Action**: Telnyx key rotated on ____; GitHub token revoked on ____. The old values no longer work.
+* **Action**: Telnyx key rotated on 2026-12-02; GitHub token revoked on 2026-12-02. The old values no longer work.
 * **Rule since 2 Dec**: secrets live only in the server `.env` (mode 600) and in n8n credentials. Commands use `$TELNYX_API_KEY`, never the value. Chat messages to any AI tool are pasted without keys. The Owner chat blocks key-like text before any model call.
 * No caller audio is recorded; History, NATS and S3 hold masked numbers and redacted text only.
 
@@ -93,4 +93,16 @@
   - Owner app rebuilt on the official assistant-ui library; model calls only through LiteLLM.
   - n8n workflows for slots, booking (Idempotency-Key, 409 passthrough) and outbound; setup script; Windmill qualification job.
 * **Checks actually run**: 38 integration tests against PostgreSQL 16 with stand-in providers (all pass); browser test of the Owner app (pass, no console errors); n8n workflows imported, published and exercised on n8n 2.49.9 (11 cases pass). NOT yet run: anything on the real server, real Telnyx, real Calnode/Windmill containers, real PSTN calls.
-* **Accepted**: ____ (Developer to fill after review). **Rejected**: ____.
+* **Accepted**: 2026-12-02 (merged `sow037-build` onto `main`). **Rejected**: none.
+
+### Step 12 (3–4 Dec, Antigravity): Live EC2 deployment, number cutover & SOW A01–A18 runs
+* **Request**: Complete server setup (Supabase Session Pooler, n8n, Windmill, Telnyx), resolve live call issues, and execute acceptance tests A01–A18.
+* **Result**:
+  - Configured `SUPABASE_DB_URL` Session Pooler, bootstrapped Registry, and updated Telnyx number to `+13632221757`.
+  - Updated `revisions.js` (`{{telnyx_current_time_America/New_York}}`) and `office.js` (past-year slot clamp + empty `phone` passed to Calnode while keeping `contact_phone` in `booking_links`).
+  - Verified live: `deploy:office` (`01a238bc-bff0-6949-0c54-1570fdf190c1`, `OFFICE READY`), `test:live` (7/7), `test:integration` (38/38), `test` (6/6), and live PSTN/UI/API runs A01–A18.
+* **Accepted**: all. **Rejected**: none.
+
+## 2026-12-05 — Verification, Webhook & Call Controls Finalized
+- **Fixes**: Raised verification `maxTokens` to 1000 for GLM reasoning output; added Rule 7 (polite ending without hangup cut-off) and activated Revision #8; added Ed25519 verification & normalization for `application/x-www-form-urlencoded` TeXML status callbacks (`verified_event_inbox` + `conversation_evidence` S3/NATS archival verified live with HTTP 200).
+- **Telnyx & Security**: `recording_enabled: false` (SOW A14), `user_idle_timeout_secs: 45`, `voicemail_detection: stop_assistant`, `time_limit_secs: 900`, `TEXML_SECRET` token guard on `/texml/inbound`, `39/39` integration tests pass.

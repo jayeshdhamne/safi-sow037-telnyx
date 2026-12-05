@@ -12,6 +12,9 @@ const SECRET_PATTERNS = [
   /sb_secret_[A-Za-z0-9_-]{8,}/g,     // Supabase secret keys
   /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, // JWTs
   /AKIA[0-9A-Z]{12,}/g,               // AWS access keys
+  /github_pat_[A-Za-z0-9_]{16,}/g,    // GitHub fine-grained PATs
+  /postgres(?:ql)?:\/\/[^:\s]+:[^@\s]+@[^\s]+/gi, // Postgres URIs with credentials
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/g, // PEM private keys
 ];
 
 function containsSecret(text) {

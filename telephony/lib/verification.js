@@ -53,7 +53,7 @@ async function verify({ candidate, base, llm, humanPhone }) {
       const msg = await llm.chat([
         { role: 'system', content: `${instructions}\n\n(This is a text test of your knowledge. Answer the caller in one or two sentences.)` },
         { role: 'user', content: probe.question },
-      ], { temperature: 0, maxTokens: 160 });
+      ], { temperature: 0, maxTokens: 1000 });
       const answer = String(msg.content || '');
       const score = overlap(probe.expected, answer);
       checks.push({ id: `answers:${probe.question}`, passed: score >= 0.5, detail: `key-word match ${(score * 100).toFixed(0)}%`, answer: answer.slice(0, 300) });

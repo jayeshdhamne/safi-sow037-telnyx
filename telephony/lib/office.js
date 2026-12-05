@@ -429,7 +429,10 @@ function create({ settings, telnyx, n8n, llm }) {
     const inst = await voiceInstance();
     ensureActive(inst, 'tool call');
     const tz = inst.config_json.business?.timezone || 'America/New_York';
-    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : new Date().toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    let from = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? String(date) : today;
+    if (Number(from.slice(0, 4)) < Number(today.slice(0, 4))) from = `${today.slice(0, 4)}${from.slice(4)}`;
+    if (from < today) from = today;
     const toD = new Date(`${from}T00:00:00Z`); toD.setUTCDate(toD.getUTCDate() + 2);
     const r = await n8n.slots({ event_slug: settings.calnode.eventSlug, from, to: toD.toISOString().slice(0, 10), tz });
     const slots = (r.slots || []).filter((s) => !s.taken).slice(0, 6).map((s) => ({ start: s.start, label: slotLabel(s.start, tz) }));
@@ -458,7 +461,7 @@ function create({ settings, telnyx, n8n, llm }) {
         start_at: startIso,
         name: String(name).slice(0, 100),
         email: `caller-${digits}@phone.invalid`,
-        phone: phone || '',
+        phone: '', // Calnode 0.14.0 rejects phone when allow_phone_call=false; real phone saved in booking_links
         timezone: inst.config_json.business?.timezone || 'America/New_York',
       }, key);
     } catch (e) {
@@ -507,12 +510,23 @@ function create({ settings, telnyx, n8n, llm }) {
     return { allowed, assistantId: inst.provider_assistant_id };
   }
 
-  async function processProviderEvent(event, { replay = false } = {}) {
+  async function processProviderEvent(event, { replay = false, eventId: headerEventId } = {}) {
     const inst = await voiceInstance();
-    const data = event?.data || {};
-    const eventId = data.id;
-    const eventType = data.event_type || 'unknown';
-    const payload = data.payload || {};
+    let eventId, eventType, payload;
+    if (event?.data) {
+      const data = event.data;
+      eventId = data.id;
+      eventType = data.event_type || 'unknown';
+      payload = data.payload || {};
+    } else if (event && (event.CallSid || event.CallControlId || event.CallStatus)) {
+      const status = String(event.CallStatus || 'callback').toLowerCase();
+      const ccid = event.CallControlId || event.CallSid || null;
+      eventId = headerEventId || (ccid ? `texml:${ccid}:${status}${event.SequenceNumber ? ':' + event.SequenceNumber : ''}` : null);
+      eventType = status;
+      payload = { call_control_id: ccid, from: event.From || null, to: event.To || null, state: status, conversation_id: event.ConversationId || null };
+    } else {
+      eventId = null;
+    }
     if (!eventId) throw new OfficeError('NO_EVENT_ID', 'event has no id', 400);
     const outcome = await tx(async (c) => {
       const ins = await c.query(
@@ -529,7 +543,7 @@ function create({ settings, telnyx, n8n, llm }) {
       });
       return { deduplicated: false, logical_seq: h.logical_seq };
     });
-    if (!outcome.deduplicated && /hangup|conversation\.ended|call\.ended/.test(eventType) && payload.call_control_id) {
+    if (!outcome.deduplicated && /hangup|conversation[._]ended|call\.ended|completed/.test(eventType) && payload.call_control_id) {
       setTimeout(() => captureTranscript(inst, payload.call_control_id).catch((e) => console.warn('[transcript]', e.message)), 20000).unref();
     }
     return { event_id: eventId, event_type: eventType, ...outcome };

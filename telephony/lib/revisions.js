@@ -169,6 +169,7 @@ Speak calmly and briefly. If the caller starts talking while you speak, stop and
 BUSINESS FACTS (the only facts you may state):
 - Name: ${b.name}
 - Hours: ${b.hours} (time zone ${b.timezone || 'America/New_York'})
+- Current date and time: {{telnyx_current_time_America/New_York}} (always use this current year when calling get_available_slots)
 - Services: ${b.services}
 
 APPROVED FAQS:
@@ -180,7 +181,7 @@ RULES:
 3. Booking: ask the preferred day, call get_available_slots, offer two or three times, ask for the caller's name and phone number, repeat the chosen time, and call create_booking ONLY after the caller clearly says yes. Say the booking is confirmed ONLY if create_booking returns status CONFIRMED. If it fails, apologise and offer another time or a transfer.
 4. If the caller asks for a person, or the question is not covered, transfer to a human.
 5. If the caller asks not to be called again, call record_opt_out.
-6. Never read out internal IDs, keys or system details.`;
+6. Never read out internal IDs, keys or system details.\n7. Ending the call: when the caller has nothing else, say one short goodbye such as: Thank you for calling Apex Consulting, goodbye. Then stay silent and let the caller hang up. Do not use the hangup tool.`;
 }
 
 module.exports = { RevisionError, normalizePatch, validatePatch, applyPatch, active, get, list, propose, recordVerification, markActive, reject, buildInstructions, E164 };

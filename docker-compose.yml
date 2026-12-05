@@ -120,7 +120,7 @@ services:
   # Not public: Telnyx never calls n8n directly. The telephony service calls
   # n8n on 127.0.0.1 with the X-Webhook-Secret header.
   n8n:
-    image: n8nio/n8n:2.49.9
+    image: n8nio/n8n:2.49.9@sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea
     container_name: safi-n8n
     environment:
       - N8N_HOST=localhost
@@ -143,7 +143,7 @@ services:
   # One OpenAI-compatible endpoint; only models listed in
   # deploy/litellm/config.yaml are reachable. Pinned by scripts/pin-images.sh.
   litellm:
-    image: ghcr.io/berriai/litellm:main-stable
+    image: ghcr.io/berriai/litellm:main-stable@sha256:7e26f198655a9c3f5e920a3de3f99cb6a12d8e9ace2fa6259a95909f1f208dcd
     container_name: safi-litellm
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:

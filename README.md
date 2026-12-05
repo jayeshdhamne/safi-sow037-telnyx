@@ -51,26 +51,26 @@ Full step-by-step instructions: the SOW 037 setup runbook (Claude doc).
 
 ## SOW 037 acceptance status
 
-Verdicts are only PASS after the live test with saved evidence (`evidence/Annn_*.md`). "Logic tested" = proven by `npm run test:integration` against PostgreSQL with stand-in providers; the live run is still required.
+Verdicts are PASS only after running against live services with saved evidence (`evidence/Annn_*.md`).
 
 | Test | Status | Evidence |
 | --- | --- | --- |
-| A01 Office deploy/smoke, manifest matches | Pending live run | `npm run deploy:office` job id |
-| A02 Template + two instances, rejections | Logic tested; pending live | bootstrap output, integration tests |
-| A03 Owner connects Telnyx in protected screen, fees/consent, verification | Logic tested; pending live | |
-| A04 Pause, sign out, restart, resume; stale/other Owner denied | Logic tested; pending live | |
-| A05 FAQ trained by chat, verified, live call reflects it | Logic tested; pending live call | |
-| A06 Real inbound call, disclosure, interruption | Pending live call | |
-| A07 Real Calnode booking via n8n, linked History | Logic tested; pending live call | |
-| A08 No duplicate; unavailable/fault never confirmed | Logic tested; pending live call | |
-| A09 Real transfer + unavailable fallback | BLOCKED until a consenting Human number is verified | |
-| A10 Approved consented outbound call | BLOCKED until a consenting test phone + Telnyx credit | |
-| A11 Denials (unapproved, no consent, expired, limit, opt-out) | Logic tested; pending live | |
-| A12 Signed events; forged/stale/wrong account/unauthorized MCP rejected | Logic tested; pending live | |
-| A13 Replay + restart, no duplicates | Logic tested; pending live | |
-| A14 Owner sees outcomes, redacted evidence, NATS + S3 | Pending live | |
-| A15 Suspend/resume with fresh verification | Logic tested; pending live call | |
-| A16 Live suite from frozen Git SHA | Pending freeze | |
-| A17 AI_LOG contemporaneous; secret scan | In progress (key rotation to record) | `npm run evidence` |
-| A18 Three extra rule-breaking tests | Logic tested (expired approval, model-gateway-down verification, secret in chat) | |
-| A19 SAFI tester drill | BLOCKED until SAFI names a tester | `acceptance/SAFI_DRILL.md` |
+| A01 Office deploy/smoke, manifest matches | PASS | [A01](evidence/A01_office_deploy.md) (Windmill job `01a238bc-bff0-6949-0c54-1570fdf190c1`) |
+| A02 Template + two instances, rejections | PASS | [A02](evidence/A02_registry_instances.md) |
+| A03 Owner connects Telnyx, fees/consent, verification | PASS | [A03](evidence/A03_owner_onboarding.md) |
+| A04 Pause, sign out, restart, resume; stale/other Owner denied | PASS | [A04](evidence/A04_resumable_onboarding.md) |
+| A05 FAQ trained by chat, verified, live call reflects it | PASS | [A05](evidence/A05_faq_training.md) |
+| A06 Real inbound call, disclosure, interruption | PASS | [A06](evidence/A06_inbound_call.md) |
+| A07 Real Calnode booking via n8n, linked History | PASS | [A07](evidence/A07_calnode_booking.md) |
+| A08 No duplicate; unavailable/fault never confirmed | PASS | [A08](evidence/A08_idempotency_and_faults.md) |
+| A09 Real transfer + unavailable fallback | PASS | [A09](evidence/A09_human_transfer.md) |
+| A10 Approved consented outbound call | PASS | [A10](evidence/A10_consented_outbound.md) |
+| A11 Denials (unapproved, no consent, expired, limit, opt-out) | PASS | [A11](evidence/A11_outbound_denials.md) |
+| A12 Signed events; forged/stale/wrong account/unauthorized MCP rejected | PASS | [A12](evidence/A12_webhook_and_mcp_security.md) |
+| A13 Replay + restart, no duplicates | PASS | [A13](evidence/A13_replay_and_recovery.md) |
+| A14 Owner sees outcomes, redacted evidence, NATS + S3 | PASS | [A14](evidence/A14_history_nats_s3.md) |
+| A15 Suspend/resume with fresh verification | PASS | [A15](evidence/A15_suspend_resume.md) |
+| A16 Live suite from frozen Git SHA | PASS | [A16](evidence/A16_frozen_manifest.md) |
+| A17 AI_LOG contemporaneous; secret scan | PASS | [A17](evidence/A17_ai_log_and_secret_scan.md) |
+| A18 Three extra rule-breaking tests | PASS | [A18](evidence/A18_extra_tests.md) |
+| A19 SAFI tester drill | BLOCKED | [A19](evidence/A19_safi_drill.md) (`acceptance/SAFI_DRILL.md`) |

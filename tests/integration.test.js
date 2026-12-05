@@ -93,7 +93,7 @@ const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'applic
   const env = {
     ...process.env,
     PORT: String(port), PUBLIC_BASE_URL: `http://127.0.0.1:${port}`,
-    SUPABASE_DB_URL: DB, SESSION_SECRET: 's'.repeat(64), VOICE_TOOL_SECRET: 'tool-secret-123',
+    SUPABASE_DB_URL: DB, SESSION_SECRET: 's'.repeat(64), VOICE_TOOL_SECRET: 'tool-secret-123', TEXML_SECRET: '',
     TELNYX_API_KEY: 'KEY_TEST', TELNYX_PUBLIC_KEY: pubRaw, TELNYX_ASSISTANT_ID: 'assistant-test-1', TELNYX_BACKUP_ASSISTANT_ID: 'assistant-test-2',
     TELNYX_TEXML_APP_ID: '3104801469388293832', TELNYX_PHONE_NUMBER: '+13203724031', HUMAN_PHONE: '+13466483411',
     TELNYX_API_BASE: `http://127.0.0.1:${telnyx.address().port}`,
@@ -362,6 +362,14 @@ const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'applic
     const other = evt.replace('3104801469388293832', '999999');
     const r = await post(other, { 'telnyx-signature-ed25519': signEvt(other, ts), 'telnyx-timestamp': ts });
     assert.strictEqual(r.status, 403);
+  });
+  await t('A12 a valid signed TeXML form callback is accepted (forged rejected)', async () => {
+    const form = 'CallSid=v3%3Aform1&CallStatus=conversation_ended&ConnectionId=3104801469388293832&From=%2B13465550101&To=%2B13203724031';
+    const postForm = (b, h) => api.post('/webhooks/telnyx', b, { headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...h }, transformRequest: [(d) => d] });
+    const ok = await postForm(form, { 'telnyx-signature-ed25519': signEvt(form, ts), 'telnyx-timestamp': ts, 'x-request-id': crypto.randomUUID() });
+    assert.strictEqual(ok.status, 200); assert.strictEqual(ok.data.deduplicated, false);
+    const bad = await postForm(form, { 'telnyx-signature-ed25519': signEvt(form.replace('conversation_ended', 'completed'), ts), 'telnyx-timestamp': ts });
+    assert.strictEqual(bad.status, 401);
   });
   await t('A12 MCP without credentials is rejected; voice credentials cannot see Owner tools', async () => {
     const init = { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} };

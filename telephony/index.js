@@ -42,7 +42,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');
 app.use(express.json({ limit: '64kb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
-app.use(express.urlencoded({ extended: false, limit: '64kb' }));
+app.use(express.urlencoded({ extended: false, limit: '512kb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const xml = (res, body) => res.type('text/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<Response>\n${body}\n</Response>`);
@@ -52,6 +52,21 @@ function safeEqual(a, b) {
   const x = Buffer.from(String(a || ''));
   const y = Buffer.from(String(b || ''));
   return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y);
+}
+function requireTexml(req, res, next) {
+  if (settings.texmlSecret && !safeEqual(req.query?.token, settings.texmlSecret)) {
+    return res.status(401).type('text/plain').send('Unauthorized');
+  }
+  next();
+}
+function checkRate(map, key, max, windowMs) {
+  const now = Date.now();
+  if (map.size > 500) { for (const [k, v] of map) if (now - v.since > windowMs) map.delete(k); }
+  const rec = map.get(key) || { n: 0, since: now };
+  if (now - rec.since > windowMs) { rec.n = 0; rec.since = now; }
+  if (rec.n >= max) return false;
+  rec.n += 1; map.set(key, rec);
+  return true;
 }
 
 // ─── Health ─────────────────────────────────────────────────────────────────
@@ -64,22 +79,24 @@ app.get('/health', ah(async (_req, res) => {
 }));
 
 // ─── TeXML: inbound routing + transfer with fallback ────────────────────────
-app.all('/texml/inbound', ah(async (req, res) => {
+app.all('/texml/inbound', requireTexml, ah(async (req, res) => {
   const p = { ...req.query, ...req.body };
+  if (!p.CallSid && !p.call_control_id) return res.status(400).type('text/plain').send('Missing CallSid');
   const d = await office.inboundDecision({ callSid: p.CallSid || p.call_control_id, from: p.From });
   if (!d.allowed) {
     return xml(res, '  <Say>Thank you for calling. Our assistant is not available right now. Please call again later. Goodbye.</Say>\n  <Hangup/>');
   }
-  xml(res, `  <Connect>\n    <AIAssistant id="${esc(d.assistantId)}" />\n  </Connect>`);
+  xml(res, `  <Connect>\n    <AIAssistant id="${esc(d.assistantId)}" />\n  </Connect>\n  <Hangup/>`);
 }));
 
-app.all('/texml/transfer', ah(async (_req, res) => {
+app.all('/texml/transfer', requireTexml, ah(async (_req, res) => {
   const inst = await registry.instanceByAssistant(settings.telnyx.assistantId);
   const target = inst?.config_json?.policy?.human_transfer_number || settings.telnyx.humanPhone;
-  xml(res, `  <Say>Connecting you to a person now. Please hold.</Say>\n  <Dial timeout="20" action="${esc(settings.publicBaseUrl)}/texml/transfer-result">${esc(target)}</Dial>`);
+  const qs = settings.texmlSecret ? `?token=${encodeURIComponent(settings.texmlSecret)}` : '';
+  xml(res, `  <Say>Connecting you to a person now. Please hold.</Say>\n  <Dial timeout="20" action="${esc(settings.publicBaseUrl)}/texml/transfer-result${qs}">${esc(target)}</Dial>`);
 }));
 
-app.all('/texml/transfer-result', ah(async (req, res) => {
+app.all('/texml/transfer-result', requireTexml, ah(async (req, res) => {
   const p = { ...req.query, ...req.body };
   const status = String(p.DialCallStatus || p.DialStatus || '').toLowerCase();
   const inst = await registry.instanceByAssistant(settings.telnyx.assistantId);
@@ -112,26 +129,28 @@ app.post('/tools/opt-out', requireToolSecret, ah(async (req, res) => res.json(aw
 app.post('/webhooks/telnyx', ah(async (req, res) => {
   const check = verifyWebhook(settings.telnyx.publicKey, req.rawBody, req.headers['telnyx-signature-ed25519'], req.headers['telnyx-timestamp']);
   if (!check.ok) return res.status(401).json({ error: 'WEBHOOK_REJECTED', reason: check.reason });
-  const payload = req.body?.data?.payload || {};
-  if (payload.connection_id && String(payload.connection_id) !== String(settings.telnyx.texmlAppId)) {
+  const body = req.body || {};
+  const connId = body.data?.payload?.connection_id ?? body.ConnectionId ?? body.ApplicationSid;
+  if (connId && String(connId) !== String(settings.telnyx.texmlAppId)) {
     return res.status(403).json({ error: 'WRONG_ACCOUNT', reason: 'event is for a different connection' });
   }
-  res.json(await office.processProviderEvent(req.body));
+  res.json(await office.processProviderEvent(body, { eventId: req.headers['x-request-id'] }));
 }));
 
 // ─── MCP adapter ────────────────────────────────────────────────────────────
-app.post('/mcp', ah(mcp.handler({ settings, office })));
+const mcpLimits = new Map();
+app.post('/mcp', (req, res, next) => checkRate(mcpLimits, req.ip || 'x', 60, 60 * 1000) ? next() : res.status(429).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Too many requests' }, id: null }), ah(mcp.handler({ settings, office })));
 app.all('/mcp', (_req, res) => res.status(405).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed' }, id: null }));
 
 // ─── Owner API ──────────────────────────────────────────────────────────────
 const loginAttempts = new Map();
+const chatLimits = new Map();
 app.post('/api/auth/login', ah(async (req, res) => {
   const ip = req.ip || 'x';
-  const rec = loginAttempts.get(ip) || { n: 0, since: Date.now() };
-  if (Date.now() - rec.since > 10 * 60 * 1000) { rec.n = 0; rec.since = Date.now(); }
-  if (rec.n >= 10) return res.status(429).json({ error: 'TOO_MANY_ATTEMPTS', message: 'wait 10 minutes' });
+  const rec = loginAttempts.get(ip);
+  if (rec && Date.now() - rec.since <= 10 * 60 * 1000 && rec.n >= 10) return res.status(429).json({ error: 'TOO_MANY_ATTEMPTS', message: 'wait 10 minutes' });
   const r = await auth.login(settings.sessionSecret, req.body?.email, req.body?.password);
-  if (!r) { rec.n += 1; loginAttempts.set(ip, rec); return res.status(401).json({ error: 'BAD_LOGIN' }); }
+  if (!r) { checkRate(loginAttempts, ip, 100, 10 * 60 * 1000); return res.status(401).json({ error: 'BAD_LOGIN' }); }
   loginAttempts.delete(ip);
   res.setHeader('Set-Cookie', `safi_owner=${encodeURIComponent(r.token)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200`);
   // Token also returned for API/MCP clients; the browser app relies on the HttpOnly cookie.
@@ -157,6 +176,7 @@ app.get('/api/instances/:id/status', ...I((o, id) => office.getStatus(o, id)));
 app.post('/api/instances/:id/onboarding/advance', ...I((o, id, req) => office.advanceOnboarding(o, id, { expectedRevision: req.body?.expected_revision, acknowledge: req.body?.acknowledge === true })));
 app.post('/api/instances/:id/activate', ...I((o, id, req) => office.activateInstance(o, id, { expectedRevision: req.body?.expected_revision })));
 app.post('/api/instances/:id/chat', ...I((o, id, req) => {
+  if (!checkRate(chatLimits, o, 30, 60 * 1000)) throw new OfficeError('RATE_LIMITED', 'too many chat messages; wait a minute', 429);
   const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
   if (!messages.length) throw new OfficeError('NO_MESSAGES', 'messages are required');
   return agent.chat(req.owner, id, messages);
